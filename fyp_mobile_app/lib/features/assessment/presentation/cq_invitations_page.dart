@@ -1,0 +1,300 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_logic/shared_logic.dart';
+import '../../../core/di/service_locator.dart';
+import '../../../core/routing/app_routes.dart';
+import '../../../core/config/cq_development_access.dart';
+import 'package:fyp/features/assessment/presentation/viewmodels/cq_view_model.dart';
+import 'package:fyp/features/assessment/presentation/cq_error_message.dart';
+import 'package:fyp/features/assessment/presentation/widgets/cq_ui_primitives.dart';
+import 'questionnaire_screen.dart';
+import 'synthetic_inspection_page.dart';
+
+/// UI-only refresh of the existing authenticated invitation workflow.
+/// Never constructs invitations or authorizes customer fielding on the client.
+class CqInvitationsPage extends ConsumerStatefulWidget {
+  const CqInvitationsPage({super.key});
+
+  @override
+  ConsumerState<CqInvitationsPage> createState() => _CqInvitationsPageState();
+}
+
+class _CqInvitationsPageState extends ConsumerState<CqInvitationsPage> {
+  /// Fixed fallbacks. They never incorporate server, transport or decoder text.
+  static const _genericLoadError =
+      'We could not load your questionnaires. Pull down to try again.';
+  static const _genericOpenError =
+      'That questionnaire could not be opened. Pull down to try again.';
+
+  bool busy = true;
+  String? message;
+  List<CqInvitation> invitations = [];
+  List<Map<String, dynamic>> developerRuns = [];
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_load);
+  }
+
+  /// Re-read invitations. [silent] is used by pull-to-refresh: the gesture
+  /// already shows progress, so blanking the list first would make the page
+  /// flash empty and jump under the user's finger.
+  Future<void> _load({bool silent = false}) async {
+    if (!mounted) return;
+    setState(() {
+      if (!silent) {
+        busy = true;
+        invitations = [];
+        // Only a full load clears the notice. A pull-to-refresh keeps the last
+        // known state on screen until the new result replaces it, so the banner
+        // does not blink out and back.
+        message = null;
+      }
+    });
+    try {
+      final result = await ref.read(cqRepositoryProvider).invitations();
+      if (!mounted) return;
+      setState(() {
+        invitations = result.invitations;
+        // Plain language on purpose. `reason` separates the two causes the API
+        // used to collapse into one `held` state: the feature being switched off
+        // versus this respondent not being authorized.
+        const reasons = {
+          'CQ_FIELDING_AUTHORIZATION_REQUIRED':
+              'The questionnaire is published, but the owner has not enabled customer participation.',
+          'CQ_CONSENT_NOTICE_NOT_APPROVED':
+              'Customer participation is held until the privacy notice and retention policy are authorized.',
+          'CQ_PRODUCTION_CONSENT_VERSION_STALE':
+              'The authorized privacy notice does not match this release. The owner must resolve the policy binding.',
+          'NO_INVITATION_FOR_ACCOUNT':
+              'No questionnaire invitation is assigned to this signed-in account. Publication alone does not invite respondents.',
+        };
+        message =
+            reasons[result.reason] ??
+            (result.state == 'held'
+                ? result.reason == 'CQ_RUNTIME_DISABLED'
+                      ? 'Questionnaires are not available right now. '
+                            'Please try again later.'
+                      : 'Questionnaires are not open yet. They will appear here '
+                            'once they have been approved.'
+                : result.state == 'empty'
+                ? 'You have no questionnaires to answer right now.'
+                : null);
+      });
+    } on UnauthorizedFailure catch (e) {
+      if (mounted) {
+        setState(() => message = e.userMessage);
+      }
+    } on AppFailure catch (e) {
+      // Never render e.message: it is whatever the API or transport produced.
+      logCqFailure('invitations load', e);
+      if (mounted) {
+        setState(
+          () => message = cqErrorMessage(e, fallback: _genericLoadError),
+        );
+      }
+    } catch (e) {
+      logCqFailure('invitations load', e);
+      if (mounted) {
+        setState(() => message = _genericLoadError);
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+    // Separate optional capability. An ordinary account has no granted runs;
+    // failure here never changes participation or its existing hold message.
+    try {
+      final runs = await ApiSyntheticInspectionRepository(
+        ServiceLocator.apiClient,
+      ).runs();
+      if (mounted) setState(() => developerRuns = runs);
+    } catch (_) {
+      if (mounted) setState(() => developerRuns = []);
+    }
+  }
+
+  Future<void> _open(CqInvitation invitation) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final repository = ref.read(cqRepositoryProvider);
+      if (invitation.sessionId == null) {
+        final session = await repository.start(invitation, 'EN');
+        if (mounted) {
+          await Navigator.of(context).pushNamed(
+            AppRoutes.assessmentQuestionnaire,
+            arguments: session.id,
+          );
+        }
+      } else if (invitation.sessionSummary.state ==
+          CqInvitationState.paused) {
+        // Reuse the exact persisted id. The page verifies PAUSED before it
+        // calls the existing resume operation; no second session is created.
+        if (mounted) {
+          await Navigator.of(context).pushNamed(
+            AppRoutes.assessmentQuestionnaire,
+            arguments: CqSessionRouteArgs(
+              invitation.sessionId!,
+              resumeOnLoad: true,
+            ),
+          );
+        }
+      } else {
+        final session = await repository.read(invitation.sessionId!);
+        if (mounted) {
+          await Navigator.of(context).pushNamed(
+            AppRoutes.assessmentQuestionnaire,
+            arguments: session.id,
+          );
+        }
+      }
+      // Returning from pause, completion or viewing re-reads the authoritative
+      // invitation list so the card status is never a stale local guess.
+      if (mounted) await _load(silent: true);
+    } on AppFailure catch (e) {
+      logCqFailure('invitation open', e);
+      if (mounted) {
+        setState(
+          () => message = cqErrorMessage(e, fallback: _genericOpenError),
+        );
+      }
+    } catch (e) {
+      logCqFailure('invitation open', e);
+      if (mounted) {
+        setState(() => message = _genericOpenError);
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  ({String detail, String action, IconData icon, bool enabled})
+  _cardPresentation(CqInvitation invitation) {
+    final summary = invitation.sessionSummary;
+    return switch (summary.state) {
+      CqInvitationState.notStarted => (
+        detail: 'Ready to start.',
+        action: 'Start questionnaire',
+        icon: Icons.play_arrow_rounded,
+        enabled: true,
+      ),
+      CqInvitationState.inProgress => (
+        detail: 'In progress. Continue from your saved question.',
+        action: 'Continue questionnaire',
+        icon: Icons.arrow_forward_rounded,
+        enabled: true,
+      ),
+      CqInvitationState.paused => (
+        detail:
+            'Paused — ${summary.savedAnswerCount} saved answers retained.',
+        action: 'Resume questionnaire',
+        icon: Icons.play_circle_outline_rounded,
+        enabled: true,
+      ),
+      CqInvitationState.submitted => (
+        detail: summary.lifecycleStatus == 'EVIDENCE_INSUFFICIENT'
+            ? 'Submitted — evidence incomplete. ${summary.savedAnswerCount} saved answers.'
+            : 'Submitted. ${summary.savedAnswerCount} saved answers.',
+        action: 'View submission',
+        icon: Icons.visibility_outlined,
+        enabled: true,
+      ),
+      CqInvitationState.screenedOut => (
+        detail: 'Participation ended. No completion claim is made.',
+        action: 'View outcome',
+        icon: Icons.block_rounded,
+        enabled: invitation.sessionId != null,
+      ),
+      CqInvitationState.withdrawn => (
+        detail: 'Participation withdrawn.',
+        action: 'Withdrawn',
+        icon: Icons.exit_to_app_outlined,
+        enabled: false,
+      ),
+      CqInvitationState.unavailable => (
+        detail: 'This questionnaire is currently unavailable.',
+        action: 'Unavailable',
+        icon: Icons.error_outline,
+        enabled: false,
+      ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => CqPageFrame(
+    // Pull down to re-read invitations. There is no Refresh button: the gesture
+    // is the whole affordance, and the list is always scrollable so it works
+    // even when the only child is the held/empty notice.
+    onRefresh: () => _load(silent: true),
+    children: [
+      const CqHero(
+        title: 'Questionnaire invitations',
+        subtitle: 'Choose a questionnaire to start, or continue one you began.',
+      ),
+      if (CqDevelopmentAccess.enabled)
+        const CqNotice(
+          message: 'Test mode — these are not real customer responses',
+          tone: CqNoticeTone.warning,
+          messageKey: Key('cq-development-session'),
+        ),
+      if (busy) const LinearProgressIndicator(),
+      if (message != null)
+        CqNotice(
+          message: message!,
+          tone: CqNoticeTone.warning,
+          messageKey: const Key('cq-invitations-state'),
+        ),
+      ...invitations.map((invitation) {
+        final card = _cardPresentation(invitation);
+        return CqPanel(
+          title: invitation.title,
+          icon: Icons.assignment_outlined,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                card.detail,
+                key: ValueKey(
+                  'cq-invitation-status-${invitation.sessionId ?? "new"}',
+                ),
+                style: const TextStyle(color: CqUiColors.secondary),
+              ),
+              const SizedBox(height: 14),
+              CqFullWidthAction(
+                text: card.action,
+                icon: card.icon,
+                actionKey: ValueKey(
+                  'cq-invitation-action-${invitation.sessionId ?? "new"}',
+                ),
+                onPressed: busy || !card.enabled
+                    ? null
+                    : () => _open(invitation),
+              ),
+            ],
+          ),
+        );
+      }),
+      for (final run in developerRuns)
+        CqPanel(
+          title: 'Developer-only synthetic inspection',
+          child: Column(
+            children: [
+              const Text(
+                'SYNTHETIC / NOT REPORTABLE — separate from participation',
+              ),
+              TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        SyntheticInspectionPage(runId: run['run_id'] as String),
+                  ),
+                ),
+                child: const Text('Inspect stored test records'),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
+}

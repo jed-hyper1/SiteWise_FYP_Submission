@@ -1,0 +1,435 @@
+/* Stage 5 — Review & Publication.
+ *
+ * This sheet is loaded after sitewise_cq_step5.css. It contains only the final
+ * Stage 5 review overrides: three summary cards, three-column question rows,
+ * compact objective filters, the read-only flow panel below the list, and the
+ * single publication-readiness card. The earlier prototype palette, Inter
+ * font, four-column row grid, tab bar and unmounted design-card rules have been
+ * removed. All colour, spacing and typography come from the existing SiteWise
+ * tokens defined on .cq5 in the base sheet.
+ */
+
+.cq5 {
+  color: var(--cq-ink);
+  background: var(--cq-canvas);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.cq5 button:focus-visible,
+.cq5 summary:focus-visible,
+.cq5 input:focus-visible {
+  outline: 3px solid var(--cq-blue);
+  outline-offset: 3px;
+}
+
+/* Layout ------------------------------------------------------------------ */
+
+.cq5 .cqr-layout {
+  grid-template-columns: minmax(0, 1fr) minmax(296px, 320px);
+  gap: 14px;
+}
+
+.cq5 .cqr-loading-card {
+  padding: 8px 18px 18px;
+}
+
+.cq5 .cqr-status-loading {
+  padding: 12px 18px;
+}
+
+/* Summary cards: the base sheet already defines the three-card grid. These
+   rules only keep the parent from painting a fourth empty panel. */
+.cq5 .cqr-meta {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+/* Questionnaire list ------------------------------------------------------ */
+
+.cq5 .cqr-list__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 20px 6px;
+}
+
+.cq5 .cqr-list__count {
+  color: var(--cq-ink);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.cq5 .cqr-list__note {
+  color: var(--cq-muted);
+  font-size: 11px;
+}
+
+.cq5 .cqr-qmeta {
+  margin-top: 4px;
+  color: var(--cq-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-filter {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 20px 8px;
+  padding: 4px;
+  border: 1px solid var(--cq-line);
+  border-radius: 999px;
+  background: var(--cq-blue-soft);
+}
+
+.cq5 .cqr-filter button {
+  width: auto;
+  min-width: 74px;
+  min-height: 32px;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cq-muted);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cq5 .cqr-filter button:hover {
+  background: var(--surface);
+  color: var(--cq-ink);
+}
+
+.cq5 .cqr-filter button.is-active,
+.cq5 .cqr-filter button.is-active:hover {
+  background: var(--cq-blue);
+  color: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--cq-blue-dark);
+}
+
+.cq5 .cqr-filter__short {
+  display: inline;
+}
+
+/* The full label is retained for assistive technology and for existing exact
+   text assertions; the compact label is what the reader sees. */
+.cq5 .cqr-filter .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Read-only flow ---------------------------------------------------------- */
+
+.cq5 .cqr-flow {
+  margin-top: 14px;
+}
+
+.cq5 .cqr-flow > summary,
+.cq5 .cqr-ready > summary,
+.cq5 .cqr-collection > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.cq5 .cqr-flow > summary::-webkit-details-marker,
+.cq5 .cqr-ready > summary::-webkit-details-marker,
+.cq5 .cqr-collection > summary::-webkit-details-marker {
+  display: none;
+}
+
+.cq5 .cqr-flow__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 18px;
+}
+
+.cq5 .cqr-flow__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 8px;
+  background: var(--cq-blue-soft);
+  color: var(--cq-blue);
+}
+
+.cq5 .cqr-flow__copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.cq5 .cqr-flow__copy strong {
+  display: block;
+  color: var(--cq-ink);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.cq5 .cqr-flow__copy p {
+  margin: 2px 0 0;
+  color: var(--cq-muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.cq5 .cqr-flow__chev {
+  flex: 0 0 auto;
+  color: var(--cq-muted);
+  transition: transform 160ms ease;
+}
+
+.cq5 .cqr-flow[open] .cqr-flow__chev {
+  transform: rotate(180deg);
+}
+
+.cq5 .cqr-flow__body {
+  padding: 0 18px 14px;
+}
+
+.cq5 .cqr-flow__row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--cq-line);
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+
+.cq5 .cqr-flow__k {
+  color: var(--cq-muted);
+  font-weight: 700;
+}
+
+.cq5 .cqr-flow__v {
+  min-width: 0;
+  color: var(--cq-ink);
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-flow__foot {
+  margin: 8px 0 0;
+  color: var(--cq-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+/* Publication readiness --------------------------------------------------- */
+
+.cq5 .cqr-pub .cqr-card__head h3 {
+  font-size: 14px;
+}
+
+.cq5 .cqr-card__state {
+  max-width: 100%;
+  border-color: var(--cq-line);
+  background: var(--cq-blue-soft);
+  color: var(--cq-blue-dark);
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-prep small {
+  margin-left: 4px;
+  color: var(--cq-muted);
+  white-space: nowrap;
+}
+
+.cq5 .cqr-pub .cqr-pad,
+.cq5 .cqr-pub .cqr-gate__act {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--cq-muted);
+}
+
+.cq5 .cqr-pub .cqr-pad p,
+.cq5 .cqr-pub .cqr-gate__act p {
+  margin: 0;
+}
+
+.cq5 .cqr-pub .cq-publish {
+  margin-top: 10px;
+}
+
+.cq5 .cqr-status-refresh {
+  display: block;
+  width: calc(100% - 36px);
+  margin: 10px 18px 14px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+
+.cq5 .cqr-ready {
+  margin: 0 18px 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cq-line);
+}
+
+.cq5 .cqr-ready__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--cq-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.cq5 .cqr-ready__count {
+  color: var(--cq-muted);
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cq5 .cqr-ready__row {
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.cq5 .cqr-ready__copy {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cq5 .cqr-ready--code {
+  margin-bottom: 16px;
+}
+
+.cq5 .cqr-diagnostics {
+  max-width: 100%;
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--cq-blue-soft);
+  color: var(--cq-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Collection management is mounted only after a verified publication. */
+.cq5 .cqr-collection {
+  margin: 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--cq-line);
+}
+
+.cq5 .cqr-collection > summary {
+  padding: 0 18px;
+}
+
+.cq5 .cqr-collection .cq-candidate {
+  margin-top: 10px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--cq-blue-soft);
+}
+
+.cq5 .cqr-collection .cq-candidate__num {
+  width: 76px;
+  font-size: 14px;
+  text-align: right;
+}
+
+.cq5 .cqr-collection .cq-candidate__set {
+  padding: 6px 10px;
+  font-size: 11.5px;
+}
+
+/* Compact inline controls ------------------------------------------------- */
+
+.cq5 .cqr-card__head {
+  justify-content: space-between;
+}
+
+.cq5 .cqr-card__head > button.cq-secondary,
+.cq5 .cqr-preview,
+.cq5 .cqr-foot button {
+  width: auto;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+.cq5 .cqr-preview {
+  white-space: nowrap;
+}
+
+/* Responsive -------------------------------------------------------------- */
+
+@media (max-width: 1080px) {
+  .cq5 .cqr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cq5 .cqr-rail {
+    margin-top: 4px;
+  }
+}
+
+@media (max-width: 760px) {
+  .cq5 .cqr-filter {
+    display: flex;
+    margin-inline: 16px;
+  }
+
+  .cq5 .cqr-filter button {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .cq5 .cqr-list__bar {
+    padding-inline: 16px;
+  }
+
+  .cq5 .cqr-flow__row,
+  .cq5 .cqr-ready__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3px;
+  }
+
+  .cq5 .cqr-flow__summary,
+  .cq5 .cqr-flow__body,
+  .cq5 .cqr-collection > summary,
+  .cq5 .cqr-collection .cq-candidate {
+    padding-inline: 16px;
+  }
+
+  .cq5 .cqr-status-refresh {
+    width: calc(100% - 32px);
+    margin-inline: 16px;
+  }
+
+  .cq5 .cqr-head {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cq5 .cqr-flow__chev {
+    transition: none;
+  }
+}
